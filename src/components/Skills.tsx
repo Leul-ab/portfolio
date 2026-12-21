@@ -1,5 +1,4 @@
-
-import { useState, type ComponentType, type SVGProps } from "react"
+﻿import { useEffect, useMemo, useState, type ComponentType, type SVGProps } from "react"
 import { AnimatePresence, motion } from "framer-motion"
 import {
   Atom,
@@ -19,6 +18,10 @@ import {
   Box,
   Terminal,
   Layers,
+  ChevronLeft,
+  ChevronRight,
+  Pause,
+  Play,
 } from "lucide-react"
 import Reveal from "./Reveal"
 
@@ -86,209 +89,372 @@ const skillCategories: SkillCategory[] = [
   },
 ]
 
+const slideVariants = {
+  enter: (direction: number) => ({
+    x: direction > 0 ? 120 : -120,
+    opacity: 0,
+    scale: 0.98,
+    filter: "blur(6px)",
+  }),
+  center: {
+    x: 0,
+    opacity: 1,
+    scale: 1,
+    filter: "blur(0px)",
+  },
+  exit: (direction: number) => ({
+    x: direction > 0 ? -120 : 120,
+    opacity: 0,
+    scale: 0.98,
+    filter: "blur(6px)",
+  }),
+}
+
+function ToolPill({ skill, index }: { skill: Skill; index: number }) {
+  const Icon = skill.icon
+  return (
+    <motion.div
+      initial={{ opacity: 0, y: 18 }}
+      animate={{ opacity: 1, y: 0 }}
+      transition={{ delay: 0.15 + index * 0.06, duration: 0.45, ease: "easeOut" }}
+      className="group/tool flex items-center gap-3 rounded-2xl border border-white/10 bg-white/[0.03] px-4 py-3 backdrop-blur-sm transition-all duration-300 hover:-translate-y-1 hover:border-indigo-400/30 hover:bg-white/[0.06]"
+    >
+      <span
+        className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border border-white/10 bg-zinc-900/80 transition-all duration-300 group-hover/tool:scale-110"
+        style={{ color: skill.color, boxShadow: `0 0 0 rgba(0,0,0,0)` }}
+        onMouseEnter={(e) => {
+          ;(e.currentTarget as HTMLElement).style.boxShadow = `0 0 24px ${skill.color}35`
+        }}
+        onMouseLeave={(e) => {
+          ;(e.currentTarget as HTMLElement).style.boxShadow = "0 0 0 rgba(0,0,0,0)"
+        }}
+      >
+        <Icon className="h-5 w-5" />
+      </span>
+      <span className="min-w-0 text-sm font-medium text-zinc-300 transition-colors group-hover/tool:text-white">
+        {skill.name}
+      </span>
+      <span
+        className="ml-auto h-1.5 w-1.5 shrink-0 rounded-full opacity-60 transition-opacity group-hover/tool:opacity-100"
+        style={{ backgroundColor: skill.color }}
+      />
+    </motion.div>
+  )
+}
+
+function MarqueeRow({
+  items,
+  reverse = false,
+  speed = 28,
+}: {
+  items: Skill[]
+  reverse?: boolean
+  speed?: number
+}) {
+  // Duplicate for seamless loop
+  const loopItems = [...items, ...items, ...items, ...items]
+  return (
+    <div className="group/marquee relative overflow-hidden">
+      <div className="pointer-events-none absolute inset-y-0 left-0 z-10 w-16 bg-gradient-to-r from-[#09090b] to-transparent sm:w-28" />
+      <div className="pointer-events-none absolute inset-y-0 right-0 z-10 w-16 bg-gradient-to-l from-[#09090b] to-transparent sm:w-28" />
+      <motion.div
+        className="flex w-max gap-4 py-2"
+        animate={{ x: reverse ? ["-50%", "0%"] : ["0%", "-50%"] }}
+        transition={{ duration: speed, ease: "linear", repeat: Infinity }}
+        style={{ willChange: "transform" }}
+      >
+        {loopItems.map((skill, i) => {
+          const Icon = skill.icon
+          return (
+            <div
+              key={`${skill.name}-${i}`}
+              className="flex items-center gap-3 rounded-full border border-white/10 bg-white/[0.03] px-5 py-3 text-sm text-zinc-300 backdrop-blur-sm transition-colors duration-300 hover:border-indigo-400/30 hover:text-white"
+            >
+              <span
+                className="flex h-8 w-8 items-center justify-center rounded-full bg-white/[0.04]"
+                style={{ color: skill.color }}
+              >
+                <Icon className="h-4 w-4" />
+              </span>
+              <span className="whitespace-nowrap font-medium">{skill.name}</span>
+            </div>
+          )
+        })}
+      </motion.div>
+    </div>
+  )
+}
+
 export default function Skills() {
-  const [hoveredIndex, setHoveredIndex] = useState<number | null>(null)
-  const [hoveredSkill, setHoveredSkill] = useState<string | null>(null)
+  const [active, setActive] = useState(0)
+  const [direction, setDirection] = useState(1)
+  const [isPlaying, setIsPlaying] = useState(true)
+  const [isPaused, setIsPaused] = useState(false)
+
+  const allSkills = useMemo(() => skillCategories.flatMap((c) => c.skills), [])
+
+  const paginate = (nextDirection: number) => {
+    setDirection(nextDirection)
+    setActive((prev) => {
+      const total = skillCategories.length
+      return (prev + nextDirection + total) % total
+    })
+  }
+
+  const goTo = (index: number) => {
+    if (index === active) return
+    setDirection(index > active ? 1 : -1)
+    setActive(index)
+  }
+
+  useEffect(() => {
+    if (!isPlaying || isPaused) return
+    const id = window.setInterval(() => {
+      setDirection(1)
+      setActive((prev) => (prev + 1) % skillCategories.length)
+    }, 3800)
+    return () => window.clearInterval(id)
+  }, [isPlaying, isPaused])
+
+  const category = skillCategories[active]
+  const CategoryIcon = category.icon
 
   return (
-    <section
-      id="skills"
-      className="relative overflow-hidden px-4 py-24 md:py-32"
-    >
+    <section id="skills" className="relative overflow-hidden px-4 py-24 md:py-32">
       {/* Background decoration */}
       <div className="pointer-events-none absolute inset-0">
         <div className="absolute left-[-15%] top-1/3 h-96 w-96 rounded-full bg-indigo-600/10 blur-[120px]" />
         <div className="absolute right-[-15%] bottom-0 h-96 w-96 rounded-full bg-purple-600/10 blur-[120px]" />
-
         <div className="absolute inset-0 bg-gradient-to-b from-indigo-950/[0.04] via-transparent to-transparent" />
       </div>
 
       <div className="relative mx-auto max-w-6xl">
         {/* Header */}
         <Reveal>
-          <div className="mb-14 max-w-2xl">
-            <p className="mb-3 text-sm font-semibold uppercase tracking-[0.25em] text-indigo-400">
-              Technical toolkit
-            </p>
+          <div className="mb-10 flex flex-col gap-6 md:mb-14 md:flex-row md:items-end md:justify-between">
+            <div className="max-w-2xl">
+              <p className="mb-3 text-sm font-semibold uppercase tracking-[0.25em] text-indigo-400">
+                Technical toolkit
+              </p>
 
-            <h2 className="text-4xl font-bold tracking-tight text-white md:text-5xl">
-              My{" "}
-              <span className="bg-gradient-to-r from-indigo-400 to-purple-400 bg-clip-text text-transparent">
-                Skills
-              </span>
-            </h2>
+              <h2 className="text-4xl font-bold tracking-tight text-white md:text-5xl">
+                My{" "}
+                <span className="bg-gradient-to-r from-indigo-400 to-purple-400 bg-clip-text text-transparent">
+                  Skills
+                </span>
+              </h2>
 
-            <div className="mt-5 h-1 w-20 rounded-full bg-gradient-to-r from-indigo-500 to-purple-500" />
+              <div className="mt-5 h-1 w-20 rounded-full bg-gradient-to-r from-indigo-500 to-purple-500" />
 
-            <p className="mt-6 max-w-xl leading-7 text-zinc-400">
-              A collection of technologies and tools I use to design,
-              develop, connect, and deploy modern applications.
-            </p>
+              <p className="mt-6 max-w-xl leading-7 text-zinc-400">
+                A collection of technologies and tools I use to design, develop, connect,
+                and deploy modern applications.
+              </p>
+            </div>
+
+            {/* Controls */}
+            <div className="flex items-center gap-3 self-start md:self-auto">
+              <button
+                type="button"
+                onClick={() => setIsPlaying((p) => !p)}
+                className="inline-flex h-11 w-11 items-center justify-center rounded-xl border border-white/10 bg-white/[0.03] text-zinc-400 transition-all hover:border-indigo-400/30 hover:bg-indigo-500/10 hover:text-indigo-300"
+                aria-label={isPlaying ? "Pause slideshow" : "Play slideshow"}
+                title={isPlaying ? "Pause" : "Play"}
+              >
+                {isPlaying ? <Pause className="h-4 w-4" /> : <Play className="h-4 w-4" />}
+              </button>
+              <button
+                type="button"
+                onClick={() => paginate(-1)}
+                className="inline-flex h-11 w-11 items-center justify-center rounded-xl border border-white/10 bg-white/[0.03] text-zinc-400 transition-all hover:border-indigo-400/30 hover:bg-indigo-500/10 hover:text-indigo-300"
+                aria-label="Previous category"
+              >
+                <ChevronLeft className="h-5 w-5" />
+              </button>
+              <button
+                type="button"
+                onClick={() => paginate(1)}
+                className="inline-flex h-11 w-11 items-center justify-center rounded-xl border border-white/10 bg-white/[0.03] text-zinc-400 transition-all hover:border-indigo-400/30 hover:bg-indigo-500/10 hover:text-indigo-300"
+                aria-label="Next category"
+              >
+                <ChevronRight className="h-5 w-5" />
+              </button>
+            </div>
           </div>
         </Reveal>
 
-        {/* Skill categories */}
-        <div className="grid gap-5 sm:grid-cols-2 lg:grid-cols-4">
-          {skillCategories.map((category, ci) => {
-            const CategoryIcon = category.icon
-
-            return (
-              <Reveal
-                key={category.title}
-                direction="up"
-                delay={ci * 100}
-              >
-                <div
-                  className="group relative h-full"
-                  onMouseEnter={() => setHoveredIndex(ci)}
-                  onMouseLeave={() => setHoveredIndex(null)}
+        {/* Category tabs */}
+        <Reveal delay={80}>
+          <div className="mb-6 flex flex-wrap gap-2">
+            {skillCategories.map((cat, i) => {
+              const Icon = cat.icon
+              const isActive = i === active
+              return (
+                <button
+                  key={cat.title}
+                  type="button"
+                  onClick={() => goTo(i)}
+                  className={`inline-flex items-center gap-2 rounded-full border px-4 py-2 text-sm font-medium transition-all duration-300 ${
+                    isActive
+                      ? "border-indigo-400/40 bg-indigo-500/15 text-indigo-200 shadow-[0_0_24px_rgba(99,102,241,0.15)]"
+                      : "border-white/10 bg-white/[0.02] text-zinc-400 hover:border-white/20 hover:text-zinc-200"
+                  }`}
                 >
-                  {/* Hover glow */}
-                  <AnimatePresence>
-                    {hoveredIndex === ci && (
-                      <motion.div
-                        layoutId="skill-category-hover"
-                        className="absolute -inset-px rounded-2xl bg-gradient-to-br from-indigo-500/30 via-indigo-500/10 to-purple-500/20"
-                        initial={{ opacity: 0 }}
-                        animate={{ opacity: 1 }}
-                        exit={{ opacity: 0 }}
-                        transition={{ duration: 0.2 }}
-                      />
-                    )}
-                  </AnimatePresence>
-
-                  <div
-                    className={`absolute -inset-3 rounded-3xl bg-indigo-500/10 blur-2xl transition-opacity duration-500 ${
-                      hoveredIndex === ci
-                        ? "opacity-100"
-                        : "opacity-0"
-                    }`}
-                  />
-
-                  {/* Card */}
-                  <motion.div
-                    animate={{
-                      y: hoveredIndex === ci ? -5 : 0,
-                    }}
-                    transition={{
-                      type: "spring",
-                      stiffness: 300,
-                      damping: 25,
-                    }}
-                    className="relative flex h-full min-h-[320px] flex-col overflow-hidden rounded-2xl border border-white/10 bg-zinc-950/70 p-6 backdrop-blur-xl sm:min-h-[390px]"
+                  <Icon className="h-4 w-4" />
+                  <span>{cat.title}</span>
+                  <span
+                    className={`ml-1 font-mono text-[11px] ${isActive ? "text-indigo-300/80" : "text-zinc-600"}`}
                   >
-                    {/* Category header */}
-                    <div className="mb-7 flex items-start justify-between">
-                      <div
-                        className={`flex h-11 w-11 items-center justify-center rounded-xl border transition-all duration-300 ${
-                          hoveredIndex === ci
-                            ? "border-indigo-400/30 bg-indigo-500/15 text-indigo-300"
-                            : "border-white/10 bg-white/[0.04] text-zinc-500"
-                        }`}
-                      >
-                        <CategoryIcon className="h-5 w-5" />
-                      </div>
+                    {String(cat.skills.length).padStart(2, "0")}
+                  </span>
+                </button>
+              )
+            })}
+          </div>
+        </Reveal>
 
-                      <span className="font-mono text-xs text-zinc-700 transition-colors group-hover:text-indigo-400/60">
-                        {String(ci + 1).padStart(2, "0")}
+        {/* Slideshow */}
+        <Reveal delay={140}>
+          <div
+            className="relative overflow-hidden rounded-3xl border border-white/10 bg-zinc-950/60 p-6 backdrop-blur-xl sm:p-8 md:p-10"
+            onMouseEnter={() => setIsPaused(true)}
+            onMouseLeave={() => setIsPaused(false)}
+          >
+            {/* Ambient glow */}
+            <div className="pointer-events-none absolute -top-24 right-0 h-72 w-72 rounded-full bg-indigo-500/15 blur-[100px]" />
+            <div className="pointer-events-none absolute -bottom-24 left-0 h-72 w-72 rounded-full bg-purple-500/10 blur-[100px]" />
+
+            {/* Progress bar */}
+            <div className="absolute left-0 top-0 h-[2px] w-full bg-white/[0.04]">
+              <motion.div
+                key={`${active}-${isPlaying}-${isPaused}`}
+                className="h-full bg-gradient-to-r from-indigo-500 via-indigo-400 to-purple-500"
+                initial={{ width: "0%" }}
+                animate={{ width: isPlaying && !isPaused ? "100%" : "0%" }}
+                transition={{ duration: 3.8, ease: "linear" }}
+              />
+            </div>
+
+            <div className="relative min-h-[420px] sm:min-h-[360px]">
+              <AnimatePresence initial={false} custom={direction} mode="wait">
+                <motion.div
+                  key={active}
+                  custom={direction}
+                  variants={slideVariants}
+                  initial="enter"
+                  animate="center"
+                  exit="exit"
+                  transition={{ duration: 0.55, ease: [0.22, 1, 0.36, 1] }}
+                  className="grid gap-8 md:grid-cols-[minmax(0,0.9fr)_minmax(0,1.4fr)] md:gap-10"
+                >
+                  {/* Category info */}
+                  <div className="flex flex-col justify-center">
+                    <div className="mb-6 flex items-start justify-between gap-4">
+                      <div className="flex h-14 w-14 items-center justify-center rounded-2xl border border-indigo-400/20 bg-indigo-500/10 text-indigo-300 shadow-[0_0_30px_rgba(99,102,241,0.15)]">
+                        <CategoryIcon className="h-7 w-7" />
+                      </div>
+                      <span className="font-mono text-sm text-zinc-600">
+                        {String(active + 1).padStart(2, "0")} / {String(skillCategories.length).padStart(2, "0")}
                       </span>
                     </div>
 
-                    <h3 className="text-xl font-semibold tracking-tight text-white">
+                    <p className="mb-2 text-xs font-semibold uppercase tracking-[0.25em] text-indigo-400/80">
+                      Category
+                    </p>
+                    <h3 className="text-3xl font-bold tracking-tight text-white sm:text-4xl">
                       {category.title}
                     </h3>
-
-                    <p className="mt-2 text-sm leading-6 text-zinc-500">
+                    <p className="mt-4 max-w-md leading-7 text-zinc-400">
                       {category.description}
                     </p>
 
-                    {/* Divider */}
-                    <div className="my-6 h-px bg-white/10" />
-
-                    {/* Skills */}
-                    <div className="grid grid-cols-2 gap-2 sm:grid-cols-1">
-                      {category.skills.map((skill) => {
-                        const SkillIcon = skill.icon
-                        const isHovered = hoveredSkill === skill.name
-
-                        return (
-                          <div
-                            key={skill.name}
-                            onMouseEnter={() =>
-                              setHoveredSkill(skill.name)
-                            }
-                            onMouseLeave={() =>
-                              setHoveredSkill(null)
-                            }
-                            className="flex items-center gap-3 rounded-lg px-2 py-2 transition-all duration-300 hover:bg-white/[0.04]"
-                          >
+                    <div className="mt-8 flex items-center gap-4">
+                      <div className="flex -space-x-2">
+                        {category.skills.slice(0, 5).map((skill, i) => {
+                          const Icon = skill.icon
+                          return (
                             <span
-                              className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg border border-white/10 bg-white/[0.03] transition-all duration-300"
-                              style={{
-                                color: skill.color,
-                                boxShadow: isHovered
-                                  ? `0 0 18px ${skill.color}25`
-                                  : "none",
-                              }}
+                              key={skill.name}
+                              className="flex h-9 w-9 items-center justify-center rounded-full border-2 border-zinc-950 bg-zinc-900"
+                              style={{ color: skill.color, zIndex: 10 - i }}
+                              title={skill.name}
                             >
-                              <SkillIcon className="h-4 w-4" />
+                              <Icon className="h-4 w-4" />
                             </span>
-
-                            <span
-                              className={`min-w-0 text-sm transition-colors duration-300 ${
-                                isHovered
-                                  ? "text-zinc-100"
-                                  : "text-zinc-400"
-                              }`}
-                            >
-                              {skill.name}
-                            </span>
-
-                            <motion.span
-                              initial={{ opacity: 0, x: -5 }}
-                              animate={{
-                                opacity: isHovered ? 1 : 0,
-                                x: isHovered ? 0 : -5,
-                              }}
-                              className="ml-auto hidden text-xs text-indigo-400 sm:block"
-                            >
-                              →
-                            </motion.span>
-                          </div>
-                        )
-                      })}
-                    </div>
-
-                    {/* Skill count */}
-                    <div className="mt-auto pt-6">
-                      <div className="flex items-center justify-between text-[11px] uppercase tracking-wider">
-                        <span className="text-zinc-700">
-                          Technologies
-                        </span>
-
-                        <span className="font-mono text-zinc-600">
-                          {String(category.skills.length).padStart(2, "0")}
-                        </span>
+                          )
+                        })}
                       </div>
+                      <p className="text-sm text-zinc-500">
+                        <span className="font-mono text-zinc-300">{category.skills.length}</span>{" "}
+                        tools in this stack
+                      </p>
+                    </div>
+                  </div>
+
+                  {/* Tools showcase */}
+                  <div className="relative">
+                    <div className="mb-4 flex items-center justify-between">
+                      <p className="text-xs font-semibold uppercase tracking-[0.2em] text-zinc-500">
+                        Tools & technologies
+                      </p>
+                      <span className="text-xs text-zinc-600">Hover to explore</span>
                     </div>
 
-                    {/* Bottom accent */}
-                    <div
-                      className={`absolute bottom-0 left-0 h-px bg-gradient-to-r from-indigo-500 to-purple-500 transition-all duration-500 ${
-                        hoveredIndex === ci
-                          ? "w-full opacity-100"
-                          : "w-0 opacity-0"
-                      }`}
-                    />
-                  </motion.div>
-                </div>
-              </Reveal>
-            )
-          })}
-        </div>
+                    <div className="grid gap-3 sm:grid-cols-2">
+                      {category.skills.map((skill, i) => (
+                        <ToolPill key={`${category.title}-${skill.name}`} skill={skill} index={i} />
+                      ))}
+                    </div>
+
+                    {/* Decorative corner */}
+                    <div className="pointer-events-none absolute -right-4 -top-4 hidden h-24 w-24 rounded-full border border-indigo-500/10 md:block" />
+                    <div className="pointer-events-none absolute -right-1 -top-1 hidden h-16 w-16 rounded-full border border-indigo-500/10 md:block" />
+                  </div>
+                </motion.div>
+              </AnimatePresence>
+            </div>
+
+            {/* Dots & counter */}
+            <div className="mt-8 flex items-center justify-between gap-4 border-t border-white/10 pt-5">
+              <div className="flex items-center gap-2">
+                {skillCategories.map((cat, i) => (
+                  <button
+                    key={cat.title}
+                    type="button"
+                    onClick={() => goTo(i)}
+                    aria-label={`Go to ${cat.title}`}
+                    className={`h-2 rounded-full transition-all duration-300 ${
+                      i === active ? "w-8 bg-indigo-400" : "w-2 bg-white/15 hover:bg-white/30"
+                    }`}
+                  />
+                ))}
+              </div>
+              <p className="text-xs text-zinc-500">
+                <span className="text-zinc-300">{category.title}</span>
+                <span className="mx-2 text-zinc-700">/</span>
+                <span className="font-mono">swipe through the stack</span>
+              </p>
+            </div>
+          </div>
+        </Reveal>
+
+        {/* Infinite sliding marquee of all tools */}
+        <Reveal delay={220}>
+          <div className="mt-10 space-y-4">
+            <div className="flex items-center gap-3">
+              <span className="h-px flex-1 bg-gradient-to-r from-transparent via-white/10 to-transparent" />
+              <p className="text-[11px] font-semibold uppercase tracking-[0.3em] text-zinc-600">
+                All tools in motion
+              </p>
+              <span className="h-px flex-1 bg-gradient-to-r from-transparent via-white/10 to-transparent" />
+            </div>
+            <MarqueeRow items={allSkills} speed={32} />
+            <MarqueeRow items={[...allSkills].reverse()} reverse speed={36} />
+          </div>
+        </Reveal>
 
         {/* Development approach */}
-        <Reveal delay={400}>
+        <Reveal delay={300}>
           <div className="mt-12 overflow-hidden rounded-2xl border border-white/10 bg-white/[0.02] backdrop-blur-sm">
             <div className="grid md:grid-cols-3">
               {[
@@ -320,9 +486,7 @@ export default function Skills() {
                     </h3>
                   </div>
 
-                  <p className="text-sm leading-6 text-zinc-500">
-                    {item.text}
-                  </p>
+                  <p className="text-sm leading-6 text-zinc-500">{item.text}</p>
                 </div>
               ))}
             </div>
