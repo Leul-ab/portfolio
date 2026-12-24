@@ -28,7 +28,7 @@ const jobs: Job[] = [
     role: "Full Stack Developer",
     company: "Ethio Innovation",
     companyUrl: "https://ethioinnovation.com/",
-    period: "May 2026 – Present",
+    period: "May 2025 – Present",
     location: "Addis Ababa, Ethiopia",
     current: true,
     description:
@@ -50,7 +50,7 @@ const jobs: Job[] = [
     role: "Backend Developer",
     company: "Arifpay",
     companyUrl: "https://arifpay.net/",
-    period: "Oct 2025 – Jan 2026",
+    period: "Oct 2024 – Jan 2025",
     location: "Addis Ababa, Ethiopia",
     description:
       "Worked on ArifMenu backend API development using C#, .NET, PostgreSQL, and Clean Architecture principles.",
